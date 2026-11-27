@@ -89,7 +89,8 @@ func BuildMatrix(pairs []discovery.OwnershipPair, profiles []config.Profile, too
 		}
 	}
 
-	// v1: BFLA findings surface as SUSPECTED for manual review (no automated confirmation signal yet)
+	// BFLA findings surface as SUSPECTED for manual review; there is no automated
+	// confirmation signal for them yet.
 	for _, tool := range tools {
 		if !bflaAllowed(tool.Class, allowWrite, allowDelete, probeUnknown) {
 			continue

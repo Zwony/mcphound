@@ -16,7 +16,7 @@ func TestConfirmDiscoveryWrite_AutoYesSkipsPrompt(t *testing.T) {
 func TestConfirmDiscoveryWrite_MessageFormat(t *testing.T) {
 	var got string
 	ConfirmDiscoveryWrite(3, "http://t", false, func(m string) bool { got = m; return true })
-	assert.Equal(t, "3 kimlik için test kaynağı oluşturulacak (http://t), tarama sonunda otomatik silinecek. Devam edilsin mi? [y/N]", got)
+	assert.Equal(t, "Will create test resources for 3 identities on http://t, automatically deleted at the end of the scan. Continue? [y/N]", got)
 }
 
 func TestConfirmDiscoveryWrite_Declined(t *testing.T) {

@@ -9,6 +9,6 @@ func ConfirmDiscoveryWrite(numProfiles int, target string, autoYes bool, prompt 
 	if autoYes {
 		return true
 	}
-	msg := fmt.Sprintf("%d kimlik için test kaynağı oluşturulacak (%s), tarama sonunda otomatik silinecek. Devam edilsin mi? [y/N]", numProfiles, target)
+	msg := fmt.Sprintf("Will create test resources for %d identities on %s, automatically deleted at the end of the scan. Continue? [y/N]", numProfiles, target)
 	return prompt(msg)
 }

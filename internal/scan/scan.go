@@ -46,7 +46,7 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 	}
 	profiles := opts.AuthConfig.Profiles
 
-	// 1. Connect with the run-lifetime ctx (transport may bind background work to it).
+	// Connect with the run-lifetime context; the transport may bind background work to it.
 	sessions := make(map[string]*mcpclient.Session, len(profiles))
 	ordered := make([]*mcpclient.Session, 0, len(profiles))
 	defer func() {
@@ -63,20 +63,20 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 		ordered = append(ordered, s)
 	}
 
-	// 2. Identity separation: abort before any write.
-	// 3. Resolved identities are reused for content-field discovery.
+	// Verify identity separation before any write; the resolved identities are
+	// reused for content-field discovery.
 	identities, err := mcpclient.VerifyIdentitySeparation(ctx, ordered, profiles)
 	if err != nil {
 		return Result{}, fmt.Errorf("scan: %w", err)
 	}
 
-	// 4. Manifest (identity-independent).
+	// Load the tool manifest (identity-independent).
 	tools, err := toolspec.LoadManifest(ctx, ordered[0], opts.ToolOverrides)
 	if err != nil {
 		return Result{}, fmt.Errorf("scan: %w", err)
 	}
 
-	// 5. Discovery-write gate. Dry-run never writes, so it needs no confirmation.
+	// Gate the discovery write. Dry-run never writes, so it needs no confirmation.
 	hasCreate := false
 	for _, t := range tools {
 		if t.Class == toolspec.Create {
@@ -92,7 +92,7 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 		}
 	}
 
-	// 6. Discovery.
+	// Discover resource ownership.
 	var pairs []discovery.OwnershipPair
 	var cleanupItems []discovery.CleanupItem
 	lowConfidence := map[string]bool{}
@@ -145,7 +145,7 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 	}
 	pairs = dedupe(pairs)
 
-	// 7. BFLA baseline: Read (and Unknown with --probe-unknown) zero-ID tools only, never under dry-run.
+	// BFLA baseline: probe only zero-ID Read tools (and Unknown with --probe-unknown), never under dry-run.
 	baseline := map[string]map[string]bool{}
 	for _, p := range profiles {
 		baseline[p.Name] = map[string]bool{}
@@ -162,18 +162,18 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 		}
 	}
 
-	// 8. Matrix.
+	// Build the cross-identity test matrix.
 	candidates := matrix.BuildMatrix(pairs, profiles, tools, baseline, opts.Scope.AllowWrite, opts.Scope.AllowDelete, opts.Scope.ProbeUnknown)
 	res.Candidates = candidates
 
-	// 9. Dry-run stops here.
+	// Dry-run stops before any live verification.
 	if opts.Scope.DryRun {
 		return res, nil
 	}
 
-	// 10. ownerData from real owner-side reads. Only Read-class tools are
-	// pre-read; mutating tools are never executed as the owner (key absent,
-	// so Verify reports SUSPECTED).
+	// Collect owner-side data from real reads. Only Read-class tools are
+	// pre-read; mutating tools are never executed as the owner (their key is
+	// absent, so Verify reports SUSPECTED).
 	classOf := map[string]toolspec.Class{}
 	for _, t := range tools {
 		classOf[t.Name] = t.Class
@@ -194,8 +194,8 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 		ownerData[c.ResourceType+":"+c.ResourceID] = r.Structured
 	}
 
-	// 11. v1: no anonymous session (nil).
-	// 12. Verify; FromResults redacts evidence (not redacted again here).
+	// Verify the candidates; there is no anonymous session yet (nil).
+	// FromResults redacts the evidence, so it is not redacted again here.
 	results, verr := verify.Verify(ctx, sessions, nil, candidates, ownerData, lowConfidence)
 	res.Findings = report.FromResults(results)
 	if verr != nil {
