@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="mcphound logo">
+  <rect width="512" height="512" rx="48" fill="#0d1117"/>
+  <rect x="5" y="5" width="502" height="502" rx="44" fill="none" stroke="#2dd4bf" stroke-width="10"/>
+  <!-- ">" chevron -->
+  <polyline points="150,190 248,248 150,306" fill="none" stroke="#2dd4bf" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- "_" cursor -->
+  <rect x="258" y="318" width="128" height="26" rx="13" fill="#2dd4bf"/>
+  <!-- wordmark -->
+  <text x="256" y="420" fill="#e6edf3" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="70" font-weight="700" text-anchor="middle">mcphound</text>
+</svg>
