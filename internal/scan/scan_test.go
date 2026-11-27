@@ -157,3 +157,52 @@ func TestConfirmDeclinedNoCreate(t *testing.T) {
 	assert.True(t, asked)
 	assert.Equal(t, 0, c.get("create_item"))
 }
+
+// R10 safety net: a resource whose ONLY ownership signal is the diff (no owner
+// field anywhere, no creation) must stay LOW_CONFIDENCE when another leaky list
+// tool also exposes it. Only creation/content-field resources are lifted.
+func TestDiffOnlyResourceStaysLowConfidence(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	mk := func(me string) *fakemcp.Server {
+		rec := map[string]any{"id": "o1", "secret": "visible-data"} // no owner field
+		list := func(items []any) fakemcp.Handler {
+			return func(context.Context, map[string]any) fakemcp.Result {
+				return fakemcp.Result{Text: "l", Structured: map[string]any{"items": items}}
+			}
+		}
+		own := []any{}
+		if me == "user2" {
+			own = append(own, rec)
+		}
+		return fakemcp.New(t, []fakemcp.Tool{
+			{Name: "get_current_user", Handler: func(context.Context, map[string]any) fakemcp.Result {
+				return fakemcp.Result{Text: "u", Structured: map[string]any{"user": map[string]any{"id": me}}}
+			}},
+			{Name: "list_items", Handler: list(own)},          // disjoint: diff yields a pair
+			{Name: "search_items", Handler: list([]any{rec})}, // leaky: diff flags low-confidence
+			{Name: "get_item", Params: []fakemcp.Param{{Name: "item_id", Required: true}}, Handler: func(context.Context, map[string]any) fakemcp.Result {
+				return fakemcp.Result{Text: "o", Structured: rec}
+			}},
+		})
+	}
+	s1, s2 := mk("user1"), mk("user2")
+	res, err := scan.Run(ctx, scan.Options{
+		AuthConfig: &config.AuthConfig{Profiles: []config.Profile{
+			{Name: "alice", URL: s1.URL, IdentityTool: "get_current_user", IdentityField: "user.id"},
+			{Name: "bob", URL: s2.URL, IdentityTool: "get_current_user", IdentityField: "user.id"},
+		}},
+		Scope:            config.DefaultScope([]string{s1.URL, s2.URL}),
+		OverlapThreshold: 0.5,
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, res.Findings)
+	var low bool
+	for _, f := range res.Findings {
+		assert.NotEqual(t, "CONFIRMED", f.Status, "diff-only resource must not be confirmed: %+v", f)
+		if f.Status == "LOW_CONFIDENCE" {
+			low = true
+		}
+	}
+	assert.True(t, low, "expected LOW_CONFIDENCE finding: %+v", res.Findings)
+}

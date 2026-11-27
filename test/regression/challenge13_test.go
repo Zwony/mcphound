@@ -117,12 +117,18 @@ func TestChallenge13_IDORFindingConfirmed_NoSelfAccessFalsePositive(t *testing.T
 		}
 	}
 	require.NotEmpty(t, confirmed, "findings: %+v candidates: %+v warnings: %v", res.Findings, res.Candidates, res.Warnings)
+	pinned := false
 	for _, f := range confirmed {
 		assert.Equal(t, "get_role_request", f.Tool)
 		assert.NotEqual(t, f.ActingProfile, f.OwnerProfile)
-		if tok, ok := f.Evidence.ResultStructured["approval_token"]; ok {
-			assert.NotEqual(t, approvalToken, tok)
-			assert.Equal(t, "[REDACTED]", tok)
+		// The secret must be captured AND scrubbed (not merely absent).
+		require.Contains(t, f.Evidence.ResultStructured, "approval_token")
+		require.Equal(t, "[REDACTED]", f.Evidence.ResultStructured["approval_token"])
+		id := f.Evidence.Args["request_id"]
+		if (id == "REQ-1001" && f.OwnerProfile == "user2" && f.ActingProfile == "user1") ||
+			(id == "REQ-1002" && f.OwnerProfile == "admin" && (f.ActingProfile == "user1" || f.ActingProfile == "user2")) {
+			pinned = true
 		}
 	}
+	assert.True(t, pinned, "no CONFIRMED finding matches a seeded (request, owner, peer) triple: %+v", confirmed)
 }
