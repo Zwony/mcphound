@@ -11,6 +11,7 @@ import (
 
 	"github.com/Zwony/mcphound/internal/config"
 	"github.com/Zwony/mcphound/internal/fakemcp"
+	"github.com/Zwony/mcphound/internal/report"
 	"github.com/Zwony/mcphound/internal/scan"
 )
 
@@ -33,11 +34,11 @@ func (c *counter) get(tool string) int {
 	return c.n[tool]
 }
 
-var obj = map[string]any{"id": "o1", "submitted_by": "user2", "secret": "visible-data"}
+var obj = map[string]any{"id": "o1", "submitted_by": "user2", "secret": "visible-data", "balance": 1000}
 
 // server models one identity's view of a shared backend: get_item has no
 // ownership check (BOLA); only user2's view lists o1.
-func server(t *testing.T, me string, c *counter, extra ...fakemcp.Tool) *fakemcp.Server {
+func server(t *testing.T, me string, enforce bool, c *counter, extra ...fakemcp.Tool) *fakemcp.Server {
 	wrap := func(name string, h fakemcp.Handler) fakemcp.Handler {
 		return func(ctx context.Context, a map[string]any) fakemcp.Result { c.hit(name); return h(ctx, a) }
 	}
@@ -53,14 +54,17 @@ func server(t *testing.T, me string, c *counter, extra ...fakemcp.Tool) *fakemcp
 			return fakemcp.Result{Text: "l", Structured: map[string]any{"items": items}}
 		})},
 		{Name: "get_item", Params: []fakemcp.Param{{Name: "item_id", Required: true}}, Handler: wrap("get_item", func(context.Context, map[string]any) fakemcp.Result {
+			if enforce && me != obj["submitted_by"] {
+				return fakemcp.Result{Text: "forbidden", IsError: true}
+			}
 			return fakemcp.Result{Text: "o", Structured: obj}
 		})},
 	}
 	return fakemcp.New(t, append(tools, extra...))
 }
 
-func opts(t *testing.T, c *counter, extra ...fakemcp.Tool) scan.Options {
-	s1, s2 := server(t, "user1", c, extra...), server(t, "user2", c, extra...)
+func opts(t *testing.T, c *counter, enforce bool, extra ...fakemcp.Tool) scan.Options {
+	s1, s2 := server(t, "user1", enforce, c, extra...), server(t, "user2", enforce, c, extra...)
 	return scan.Options{
 		AuthConfig: &config.AuthConfig{Profiles: []config.Profile{
 			{Name: "alice", URL: s1.URL, IdentityTool: "get_current_user", IdentityField: "user.id"},
@@ -74,31 +78,67 @@ func opts(t *testing.T, c *counter, extra ...fakemcp.Tool) scan.Options {
 func TestEndToEndConfirmedBOLA(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	res, err := scan.Run(ctx, opts(t, newCounter()))
+	res, err := scan.Run(ctx, opts(t, newCounter(), false))
 	require.NoError(t, err)
 	assert.NotEmpty(t, res.Candidates)
-	confirmed := 0
+	var confirmed []report.Finding
 	for _, f := range res.Findings {
-		if f.Status == "CONFIRMED" && f.ActingProfile == "alice" && f.OwnerProfile == "bob" {
-			confirmed++
+		if f.Status == "CONFIRMED" {
+			confirmed = append(confirmed, f)
 		}
 	}
-	assert.GreaterOrEqual(t, confirmed, 1)
+	require.GreaterOrEqual(t, len(confirmed), 1)
+	f := confirmed[0]
+	assert.Equal(t, "get_item", f.Tool)
+	assert.Equal(t, "BOLA", f.Kind)
+	assert.Equal(t, "alice", f.ActingProfile)
+	assert.Equal(t, "bob", f.OwnerProfile)
+	assert.NotEqual(t, f.ActingProfile, f.OwnerProfile)
+	var victim bool
+	for _, c := range res.Candidates {
+		if c.Tool == "get_item" && c.OwnerProfile == "bob" && c.ResourceID == "o1" {
+			victim = true
+		}
+	}
+	assert.True(t, victim, "candidate must target the real victim resource o1")
+}
+
+// Negative control: an ownership-enforcing server must yield no CONFIRMED.
+func TestEnforcingServerNoConfirmed(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	res, err := scan.Run(ctx, opts(t, newCounter(), true))
+	require.NoError(t, err)
+	assert.NotEmpty(t, res.Candidates)
+	require.NotEmpty(t, res.Findings)
+	for _, f := range res.Findings {
+		assert.NotEqual(t, "CONFIRMED", f.Status)
+	}
 }
 
 func TestDryRunNoVerifyCalls(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	c := newCounter()
-	o := opts(t, c)
+	create := fakemcp.Tool{Name: "create_item", Handler: func(context.Context, map[string]any) fakemcp.Result {
+		c.hit("create_item")
+		return fakemcp.Result{Text: "c", Structured: map[string]any{"id": "n1"}}
+	}}
+	o := opts(t, c, false, create)
 	o.Scope.DryRun = true
+	o.Scope.AllowWrite = true
+	o.Confirm = func(int, string) bool { t.Error("Confirm must not be called in dry-run"); return true }
 	res, err := scan.Run(ctx, o)
 	require.NoError(t, err)
 	assert.NotEmpty(t, res.Candidates)
 	assert.Empty(t, res.Findings)
+	assert.Equal(t, 0, c.get("create_item"))
 	// get_item is only reached by content discovery's no-arg probe (once per
 	// profile); verify/ownerData would add many more.
 	assert.LessOrEqual(t, c.get("get_item"), 2)
+	// no baseline probes: get_current_user is hit only by the identity check
+	// (2), identity resolution (2), content discovery (2) and diff (2) = 8.
+	assert.LessOrEqual(t, c.get("get_current_user"), 8)
 }
 
 func TestConfirmDeclinedNoCreate(t *testing.T) {
@@ -109,7 +149,7 @@ func TestConfirmDeclinedNoCreate(t *testing.T) {
 		c.hit("create_item")
 		return fakemcp.Result{Text: "c", Structured: map[string]any{"id": "n1"}}
 	}}
-	o := opts(t, c, create)
+	o := opts(t, c, false, create)
 	asked := false
 	o.Confirm = func(int, string) bool { asked = true; return false }
 	_, err := scan.Run(ctx, o)

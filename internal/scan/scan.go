@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/Zwony/mcphound/internal/cleanup"
 	"github.com/Zwony/mcphound/internal/config"
@@ -34,11 +35,12 @@ type Result struct {
 	Findings       []report.Finding
 	CleanupDeleted []string
 	CleanupFailed  []string
+	Warnings       []string // non-fatal discovery errors
 }
 
 // Run executes the scan. Only identity-separation failure and a declined
 // discovery-write confirmation abort it; other sub-step failures are skipped.
-func Run(ctx context.Context, opts Options) (Result, error) {
+func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 	if opts.AuthConfig == nil || len(opts.AuthConfig.Profiles) == 0 {
 		return Result{}, errors.New("scan: no auth profiles configured")
 	}
@@ -95,81 +97,102 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	var pairs []discovery.OwnershipPair
 	var cleanupItems []discovery.CleanupItem
 	lowConfidence := map[string]bool{}
+	// Cleanup always runs (even if the main ctx died) on a cancellation-proof ctx.
+	defer func() {
+		if len(cleanupItems) == 0 {
+			return
+		}
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		res.CleanupDeleted, res.CleanupFailed = cleanup.Cleanup(cctx, sessions, cleanupItems)
+	}()
+	var discErrs []error
 	if doCreate {
-		if p, ci, err := discovery.DiscoverByCreation(ctx, sessions, profiles, tools); err == nil {
-			pairs = append(pairs, p...)
-			cleanupItems = append(cleanupItems, ci...)
+		p, ci, err := discovery.DiscoverByCreation(ctx, sessions, profiles, tools)
+		cleanupItems = append(cleanupItems, ci...) // keep even on error
+		pairs = append(pairs, p...)
+		if err != nil {
+			discErrs = append(discErrs, err)
 		}
 	}
 	if p, err := discovery.DiscoverByContentField(ctx, sessions, identities, tools, opts.Scope.OwnerFields); err == nil {
 		pairs = append(pairs, p...)
+	} else {
+		discErrs = append(discErrs, err)
 	}
 	if p, low, err := discovery.DiscoverByDiff(ctx, sessions, profiles, listTools(tools), opts.OverlapThreshold); err == nil {
 		pairs = append(pairs, p...)
 		for _, l := range low {
 			lowConfidence[l.ResourceType+":"+l.ResourceID] = true
 		}
+	} else {
+		discErrs = append(discErrs, err)
+	}
+	if err := ctx.Err(); err != nil {
+		return res, fmt.Errorf("scan: interrupted during discovery: %w", err)
+	}
+	if len(discErrs) > 0 {
+		res.Warnings = append(res.Warnings, errors.Join(discErrs...).Error())
 	}
 	pairs = dedupe(pairs)
 
-	// 7. BFLA baseline from zero-ID tools. Tools not allowed to run
-	// (writes/deletes/creates) are skipped so the baseline never mutates state.
+	// 7. BFLA baseline: Read/Unknown zero-ID tools only, never under dry-run.
 	baseline := map[string]map[string]bool{}
 	for _, p := range profiles {
 		baseline[p.Name] = map[string]bool{}
 	}
-	for _, t := range tools {
-		if len(t.IDParams) > 0 || !baselineSafe(t.Class, opts.Scope) {
-			continue
-		}
-		for _, p := range profiles {
-			res, err := sessions[p.Name].Call(ctx, t.Name, nil)
-			baseline[p.Name][t.Name] = err == nil && res != nil && !res.IsError
+	if !opts.Scope.DryRun {
+		for _, t := range tools {
+			if len(t.IDParams) > 0 || !baselineSafe(t.Class) {
+				continue
+			}
+			for _, p := range profiles {
+				r, err := sessions[p.Name].Call(ctx, t.Name, nil)
+				baseline[p.Name][t.Name] = err == nil && r != nil && !r.IsError
+			}
 		}
 	}
 
 	// 8. Matrix.
 	candidates := matrix.BuildMatrix(pairs, profiles, tools, baseline, opts.Scope.AllowWrite, opts.Scope.AllowDelete)
+	res.Candidates = candidates
 
 	// 9. Dry-run stops here.
 	if opts.Scope.DryRun {
-		return Result{Candidates: candidates}, nil
+		return res, nil
 	}
 
-	// 10. ownerData from real tool-call results made as the owner.
+	// 10. ownerData from real owner-side reads. Only Read-class tools are
+	// pre-read; mutating tools are never executed as the owner (key absent,
+	// so Verify reports SUSPECTED).
+	classOf := map[string]toolspec.Class{}
+	for _, t := range tools {
+		classOf[t.Name] = t.Class
+	}
 	ownerData := map[string]map[string]any{}
 	for _, c := range candidates {
-		if c.Kind != "BOLA" {
+		if c.Kind != "BOLA" || classOf[c.Tool] != toolspec.Read {
 			continue
 		}
 		s := sessions[c.OwnerProfile]
 		if s == nil {
-			continue // external owner: no session, verify will report SUSPECTED
+			continue // external owner: no session
 		}
-		res, err := s.Call(ctx, c.Tool, c.Args)
-		if err != nil || res == nil || res.IsError || res.Structured == nil {
+		r, err := s.Call(ctx, c.Tool, c.Args)
+		if err != nil || r == nil || r.IsError || r.Structured == nil {
 			continue
 		}
-		ownerData[c.ResourceType+":"+c.ResourceID] = res.Structured
+		ownerData[c.ResourceType+":"+c.ResourceID] = r.Structured
 	}
 
 	// 11. v1: no anonymous session (nil).
-	// 12. Verify.
+	// 12. Verify; FromResults redacts evidence (not redacted again here).
 	results, verr := verify.Verify(ctx, sessions, nil, candidates, ownerData, lowConfidence)
-
-	// 14. Cleanup always runs, even if verification was interrupted.
-	deleted, failed := cleanup.Cleanup(ctx, sessions, cleanupItems)
-
-	out := Result{
-		Candidates:     candidates,
-		Findings:       report.FromResults(results),
-		CleanupDeleted: deleted,
-		CleanupFailed:  failed,
-	}
+	res.Findings = report.FromResults(results)
 	if verr != nil {
-		return out, fmt.Errorf("scan: verify: %w", verr)
+		runErr = fmt.Errorf("scan: verify: %w", verr)
 	}
-	return out, nil
+	return res, runErr
 }
 
 // listTools keeps list-style read tools (no ID parameter). Diffing ID-keyed
@@ -185,14 +208,9 @@ func listTools(tools []toolspec.Tool) []toolspec.Tool {
 	return out
 }
 
-func baselineSafe(c toolspec.Class, s config.ScopeConfig) bool {
-	switch c {
-	case toolspec.Create, toolspec.Write:
-		return s.AllowWrite
-	case toolspec.Delete:
-		return s.AllowDelete
-	}
-	return true
+// baselineSafe: only non-mutating classes may be probed in the baseline.
+func baselineSafe(c toolspec.Class) bool {
+	return c == toolspec.Read || c == toolspec.Unknown
 }
 
 func dedupe(in []discovery.OwnershipPair) []discovery.OwnershipPair {
