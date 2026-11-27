@@ -97,3 +97,7 @@ func scalar(v any) (string, bool) {
 }
 
 func normIdentity(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+
+// ResourceType is the exported form of resourceType, for packages that must
+// derive the same resource type from a tool name.
+func ResourceType(tool string) string { return resourceType(tool) }
