@@ -1,0 +1,14 @@
+profiles:
+  - name: user1
+    url: http://127.0.0.1:9013/mcp
+    loginTool: login
+    loginArgs:
+      username: user1
+      password: password123
+    identityTool: get_current_user
+    identityField: user_id
+  - name: admin
+    url: http://127.0.0.1:9013/mcp
+    privileged: true
+    headers:
+      Authorization: Bearer admin-token
