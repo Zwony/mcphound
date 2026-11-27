@@ -1,10 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="mcphound logo">
-  <rect width="512" height="512" rx="48" fill="#0d1117"/>
-  <rect x="5" y="5" width="502" height="502" rx="44" fill="none" stroke="#2dd4bf" stroke-width="10"/>
-  <!-- ">" chevron -->
-  <polyline points="150,190 248,248 150,306" fill="none" stroke="#2dd4bf" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- "_" cursor -->
-  <rect x="258" y="318" width="128" height="26" rx="13" fill="#2dd4bf"/>
-  <!-- wordmark -->
-  <text x="256" y="420" fill="#e6edf3" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="70" font-weight="700" text-anchor="middle">mcphound</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="mcphound">
+  <rect width="512" height="512" rx="96" fill="#0d1117"/>
+  <rect x="13" y="13" width="486" height="486" rx="83" fill="none" stroke="#2dd4bf" stroke-width="14"/>
+  <path d="M256.0 150.0 C319.2 152.3 348.0 170.7 352.6 202.9 C357.2 182.2 396.3 179.9 412.4 193.7 C437.7 228.2 440.0 331.7 403.2 377.7 C387.1 398.4 350.3 398.4 334.2 375.4 C348.0 343.2 354.9 308.7 348.0 283.4 C343.4 304.1 341.1 320.2 331.9 340.9 C325.0 359.3 313.5 380.0 290.5 396.1 C279.0 404.1 267.5 407.6 256.0 408.8 C244.5 407.6 233.0 404.1 221.5 396.1 C198.5 380.0 187.0 359.3 180.1 340.9 C170.9 320.2 168.6 304.1 164.0 283.4 C157.1 308.7 164.0 343.2 177.8 375.4 C161.7 398.4 124.9 398.4 108.8 377.7 C72.0 331.7 74.3 228.2 99.6 193.7 C115.7 179.9 154.8 182.2 159.4 202.9 C164.0 170.7 192.8 152.3 256.0 150.0 Z" fill="#2dd4bf"/>
+  <circle cx="302.0" cy="235.1" r="10.3" fill="#0d1117"/>
+  <circle cx="210.0" cy="235.1" r="10.3" fill="#0d1117"/>
+  <circle cx="256" cy="385.8" r="20.7" fill="#0d1117"/>
+  <circle cx="256" cy="381.1" r="13.8" fill="#148f82"/>
 </svg>
