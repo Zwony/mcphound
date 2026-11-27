@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/Zwony/mcphound/internal/report"
@@ -66,4 +67,32 @@ func TestScanCommand_BadOutput(t *testing.T) {
 	cmd.SetErr(&bytes.Buffer{})
 	cmd.SetArgs([]string{"--auth", authFixture, "--scope", "http://x", "--output", "xml"})
 	assert.Error(t, cmd.Execute())
+}
+
+func TestScanCommand_ErrorStillPrintsCleanup(t *testing.T) {
+	cmd := NewScanCommandWithRunner(func(context.Context, scan.Options) (scan.Result, error) {
+		return scan.Result{
+			Warnings:      []string{"partial discovery"},
+			CleanupFailed: []string{"delete_item o9"},
+		}, errors.New("boom")
+	})
+	var errBuf bytes.Buffer
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetErr(&errBuf)
+	cmd.SetArgs([]string{"--auth", authFixture, "--scope", "http://x"})
+	require.Error(t, cmd.Execute())
+	assert.Contains(t, errBuf.String(), "needs manual cleanup: delete_item o9")
+	assert.Contains(t, errBuf.String(), "warning: partial discovery")
+}
+
+func TestScanCommand_ProbeUnknownFlag(t *testing.T) {
+	var got scan.Options
+	cmd := NewScanCommandWithRunner(func(_ context.Context, o scan.Options) (scan.Result, error) {
+		got = o
+		return scan.Result{}, nil
+	})
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetArgs([]string{"--auth", authFixture, "--scope", "http://x", "--probe-unknown"})
+	require.NoError(t, cmd.Execute())
+	assert.True(t, got.Scope.ProbeUnknown)
 }

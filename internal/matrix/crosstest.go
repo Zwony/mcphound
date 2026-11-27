@@ -41,10 +41,12 @@ func classAllowed(c toolspec.Class, allowWrite, allowDelete bool) bool {
 	return false
 }
 
-// bflaAllowed gates BFLA probes: Read and Unknown always; Write/Create need
-// allowWrite; Delete needs allowDelete.
-func bflaAllowed(c toolspec.Class, allowWrite, allowDelete bool) bool {
+// bflaAllowed gates BFLA probes: Read always; Unknown only with probeUnknown;
+// Write/Create need allowWrite; Delete needs allowDelete.
+func bflaAllowed(c toolspec.Class, allowWrite, allowDelete, probeUnknown bool) bool {
 	switch c {
+	case toolspec.Unknown:
+		return probeUnknown
 	case toolspec.Write, toolspec.Create:
 		return allowWrite
 	case toolspec.Delete:
@@ -58,7 +60,7 @@ func bflaAllowed(c toolspec.Class, allowWrite, allowDelete bool) bool {
 // baseline but not for a peer). baseline[profile][tool] means the tool
 // succeeded for that profile in the baseline pass.
 func BuildMatrix(pairs []discovery.OwnershipPair, profiles []config.Profile, tools []toolspec.Tool,
-	baseline map[string]map[string]bool, allowWrite, allowDelete bool) []Candidate {
+	baseline map[string]map[string]bool, allowWrite, allowDelete, probeUnknown bool) []Candidate {
 	var out []Candidate
 
 	for _, pair := range pairs {
@@ -87,8 +89,9 @@ func BuildMatrix(pairs []discovery.OwnershipPair, profiles []config.Profile, too
 		}
 	}
 
+	// v1: BFLA findings surface as SUSPECTED for manual review (no automated confirmation signal yet)
 	for _, tool := range tools {
-		if !bflaAllowed(tool.Class, allowWrite, allowDelete) {
+		if !bflaAllowed(tool.Class, allowWrite, allowDelete, probeUnknown) {
 			continue
 		}
 		for _, priv := range profiles {

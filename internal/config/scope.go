@@ -7,6 +7,7 @@ type ScopeConfig struct {
 	AllowWrite    bool
 	AllowDelete   bool
 	DryRun        bool
+	ProbeUnknown  bool // opt-in: probe tools of unknown effect
 	Yes           bool
 	OwnerFields   []string
 }

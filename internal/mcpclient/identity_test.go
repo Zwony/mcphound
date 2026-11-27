@@ -37,7 +37,8 @@ func run(t *testing.T, rs ...fakemcp.Result) error {
 		s, p := identSession(t, ctx, names[i], r)
 		ss, ps = append(ss, s), append(ps, p)
 	}
-	return mcpclient.VerifyIdentitySeparation(ctx, ss, ps)
+	_, err := mcpclient.VerifyIdentitySeparation(ctx, ss, ps)
+	return err
 }
 
 func TestIdentityDistinct(t *testing.T) {
@@ -61,4 +62,14 @@ func TestIdentityMissingField(t *testing.T) {
 	err := run(t, fakemcp.Result{Text: "x", Structured: map[string]any{"other": 1}}, user("2"))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "alice")
+}
+
+func TestIdentityReturnsMap(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	s1, p1 := identSession(t, ctx, "alice", user("1"))
+	s2, p2 := identSession(t, ctx, "bob", user("2"))
+	ids, err := mcpclient.VerifyIdentitySeparation(ctx, []*mcpclient.Session{s1, s2}, []config.Profile{p1, p2})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"alice": "1", "bob": "2"}, ids)
 }

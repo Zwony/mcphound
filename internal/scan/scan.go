@@ -64,12 +64,11 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 	}
 
 	// 2. Identity separation: abort before any write.
-	if err := mcpclient.VerifyIdentitySeparation(ctx, ordered, profiles); err != nil {
+	// 3. Resolved identities are reused for content-field discovery.
+	identities, err := mcpclient.VerifyIdentitySeparation(ctx, ordered, profiles)
+	if err != nil {
 		return Result{}, fmt.Errorf("scan: %w", err)
 	}
-
-	// 3. Resolved identities (needed by content-field discovery).
-	identities := resolveIdentities(ctx, sessions, profiles)
 
 	// 4. Manifest (identity-independent).
 	tools, err := toolspec.LoadManifest(ctx, ordered[0], opts.ToolOverrides)
@@ -146,14 +145,14 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 	}
 	pairs = dedupe(pairs)
 
-	// 7. BFLA baseline: Read/Unknown zero-ID tools only, never under dry-run.
+	// 7. BFLA baseline: Read (and Unknown with --probe-unknown) zero-ID tools only, never under dry-run.
 	baseline := map[string]map[string]bool{}
 	for _, p := range profiles {
 		baseline[p.Name] = map[string]bool{}
 	}
 	if !opts.Scope.DryRun {
 		for _, t := range tools {
-			if len(t.IDParams) > 0 || !baselineSafe(t.Class) {
+			if len(t.IDParams) > 0 || !baselineSafe(t.Class, opts.Scope.ProbeUnknown) {
 				continue
 			}
 			for _, p := range profiles {
@@ -164,7 +163,7 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 	}
 
 	// 8. Matrix.
-	candidates := matrix.BuildMatrix(pairs, profiles, tools, baseline, opts.Scope.AllowWrite, opts.Scope.AllowDelete)
+	candidates := matrix.BuildMatrix(pairs, profiles, tools, baseline, opts.Scope.AllowWrite, opts.Scope.AllowDelete, opts.Scope.ProbeUnknown)
 	res.Candidates = candidates
 
 	// 9. Dry-run stops here.
@@ -218,9 +217,9 @@ func listTools(tools []toolspec.Tool) []toolspec.Tool {
 	return out
 }
 
-// baselineSafe: only non-mutating classes may be probed in the baseline.
-func baselineSafe(c toolspec.Class) bool {
-	return c == toolspec.Read || c == toolspec.Unknown
+// baselineSafe: Read is always probed; Unknown only when probeUnknown is set.
+func baselineSafe(c toolspec.Class, probeUnknown bool) bool {
+	return c == toolspec.Read || (probeUnknown && c == toolspec.Unknown)
 }
 
 func dedupe(in []discovery.OwnershipPair) []discovery.OwnershipPair {
@@ -233,38 +232,4 @@ func dedupe(in []discovery.OwnershipPair) []discovery.OwnershipPair {
 		}
 	}
 	return out
-}
-
-func resolveIdentities(ctx context.Context, sessions map[string]*mcpclient.Session, profiles []config.Profile) map[string]string {
-	ids := map[string]string{}
-	for _, p := range profiles {
-		res, err := sessions[p.Name].Call(ctx, p.IdentityTool, nil)
-		if err != nil || res == nil || res.IsError {
-			continue
-		}
-		if v, ok := lookupPath(res.Structured, p.IdentityField); ok {
-			ids[p.Name] = v
-		}
-	}
-	return ids
-}
-
-func lookupPath(m map[string]any, path string) (string, bool) {
-	if path == "" {
-		return "", false
-	}
-	var cur any = m
-	for _, part := range strings.Split(path, ".") {
-		mm, ok := cur.(map[string]any)
-		if !ok {
-			return "", false
-		}
-		if cur, ok = mm[part]; !ok {
-			return "", false
-		}
-	}
-	if cur == nil {
-		return "", false
-	}
-	return fmt.Sprint(cur), true
 }

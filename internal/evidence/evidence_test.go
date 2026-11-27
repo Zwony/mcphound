@@ -51,3 +51,25 @@ func TestCapture(t *testing.T) {
 	nilEv := Capture("t", nil, "s", nil)
 	assert.Equal(t, "", nilEv.ResultText)
 }
+
+func TestRedactResultTextStructuredSecret(t *testing.T) {
+	ev := Evidence{
+		ResultText:       "here is your api key: HUNTER2VALUE ok; also HUNTER2VALUE again",
+		ResultStructured: map[string]any{"api_key": "HUNTER2VALUE", "name": "n"},
+	}
+	out := Redact(ev)
+	assert.NotContains(t, out.ResultText, "HUNTER2VALUE")
+	assert.Equal(t, "[REDACTED]", out.ResultStructured["api_key"])
+	assert.Contains(t, ev.ResultText, "HUNTER2VALUE") // input not mutated
+}
+
+func TestRedactResultTextInlinePattern(t *testing.T) {
+	ev := Evidence{ResultText: `go token=SUPERSECRET&x=1 and "secret": "abc123" and password: hunter2 done`}
+	out := Redact(ev)
+	assert.NotContains(t, out.ResultText, "SUPERSECRET")
+	assert.NotContains(t, out.ResultText, "abc123")
+	assert.NotContains(t, out.ResultText, "hunter2")
+	assert.Contains(t, out.ResultText, "token=[REDACTED]")
+	assert.Contains(t, out.ResultText, "x=1")
+	assert.Contains(t, out.ResultText, "done")
+}

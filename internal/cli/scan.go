@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/Zwony/mcphound/internal/config"
@@ -21,16 +22,17 @@ func NewScanCommand() *cobra.Command {
 // NewScanCommandWithRunner returns the `scan` command using the given runner.
 func NewScanCommandWithRunner(run func(context.Context, scan.Options) (scan.Result, error)) *cobra.Command {
 	var (
-		authPath    string
-		scopeURLs   []string
-		allowWrite  bool
-		allowDelete bool
-		yes         bool
-		dryRun      bool
-		rate        float64
-		ownerFields []string
-		overlap     float64
-		output      string
+		authPath     string
+		scopeURLs    []string
+		allowWrite   bool
+		allowDelete  bool
+		probeUnknown bool
+		yes          bool
+		dryRun       bool
+		rate         float64
+		ownerFields  []string
+		overlap      float64
+		output       string
 	)
 	cmd := &cobra.Command{
 		Use:           "scan",
@@ -51,6 +53,7 @@ func NewScanCommandWithRunner(run func(context.Context, scan.Options) (scan.Resu
 			scope.RatePerSecond = rate
 			scope.AllowWrite = allowWrite
 			scope.AllowDelete = allowDelete
+			scope.ProbeUnknown = probeUnknown
 			scope.DryRun = dryRun
 			scope.Yes = yes
 			if len(ownerFields) > 0 {
@@ -77,6 +80,8 @@ func NewScanCommandWithRunner(run func(context.Context, scan.Options) (scan.Resu
 				Confirm:          confirm,
 			})
 			if err != nil {
+				// Partial results still carry warnings and cleanup state.
+				printRunNotes(stderr, res)
 				return err
 			}
 			out := cmd.OutOrStdout()
@@ -90,15 +95,7 @@ func NewScanCommandWithRunner(run func(context.Context, scan.Options) (scan.Resu
 			default:
 				report.RenderTerminal(out, res.Findings)
 			}
-			for _, w := range res.Warnings {
-				fmt.Fprintf(stderr, "warning: %s\n", w)
-			}
-			if len(res.CleanupDeleted) > 0 || len(res.CleanupFailed) > 0 {
-				fmt.Fprintf(stderr, "cleanup: %d deleted, %d failed\n", len(res.CleanupDeleted), len(res.CleanupFailed))
-				for _, f := range res.CleanupFailed {
-					fmt.Fprintf(stderr, "needs manual cleanup: %s\n", f)
-				}
-			}
+			printRunNotes(stderr, res)
 			return err
 		},
 	}
@@ -107,6 +104,7 @@ func NewScanCommandWithRunner(run func(context.Context, scan.Options) (scan.Resu
 	f.StringSliceVar(&scopeURLs, "scope", nil, "comma-separated allowed MCP URLs (required)")
 	f.BoolVar(&allowWrite, "allow-write", false, "allow creating test resources")
 	f.BoolVar(&allowDelete, "allow-delete", false, "allow deleting test resources")
+	f.BoolVar(&probeUnknown, "probe-unknown", false, "probe tools of unknown effect (may have side effects)")
 	f.BoolVar(&yes, "yes", false, "skip confirmation prompts")
 	f.BoolVar(&dryRun, "dry-run", false, "plan only, do not perform writes")
 	f.Float64Var(&rate, "rate", 5, "max requests per second")
@@ -116,4 +114,17 @@ func NewScanCommandWithRunner(run func(context.Context, scan.Options) (scan.Resu
 	_ = cmd.MarkFlagRequired("auth")
 	_ = cmd.MarkFlagRequired("scope")
 	return cmd
+}
+
+// printRunNotes writes warnings and the cleanup summary to w.
+func printRunNotes(w io.Writer, res scan.Result) {
+	for _, msg := range res.Warnings {
+		fmt.Fprintf(w, "warning: %s\n", msg)
+	}
+	if len(res.CleanupDeleted) > 0 || len(res.CleanupFailed) > 0 {
+		fmt.Fprintf(w, "cleanup: %d deleted, %d failed\n", len(res.CleanupDeleted), len(res.CleanupFailed))
+		for _, f := range res.CleanupFailed {
+			fmt.Fprintf(w, "needs manual cleanup: %s\n", f)
+		}
+	}
 }

@@ -137,8 +137,8 @@ func TestDryRunNoVerifyCalls(t *testing.T) {
 	// profile); verify/ownerData would add many more.
 	assert.LessOrEqual(t, c.get("get_item"), 2)
 	// no baseline probes: get_current_user is hit only by the identity check
-	// (2), identity resolution (2), content discovery (2) and diff (2) = 8.
-	assert.LessOrEqual(t, c.get("get_current_user"), 8)
+	// (2), content discovery (2) and diff (2) = 6.
+	assert.LessOrEqual(t, c.get("get_current_user"), 6)
 }
 
 func TestConfirmDeclinedNoCreate(t *testing.T) {
@@ -205,4 +205,26 @@ func TestDiffOnlyResourceStaysLowConfidence(t *testing.T) {
 		}
 	}
 	assert.True(t, low, "expected LOW_CONFIDENCE finding: %+v", res.Findings)
+}
+
+// Unknown-effect zero-ID tools must not be invoked unless --probe-unknown is set.
+func TestUnknownToolNotProbedByDefault(t *testing.T) {
+	for _, probe := range []bool{false, true} {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		c := newCounter()
+		admin := fakemcp.Tool{Name: "admin_operation", Handler: func(context.Context, map[string]any) fakemcp.Result {
+			c.hit("admin_operation")
+			return fakemcp.Result{Text: "ok", Structured: map[string]any{"ok": true}}
+		}}
+		o := opts(t, c, false, admin)
+		o.Scope.ProbeUnknown = probe
+		_, err := scan.Run(ctx, o)
+		cancel()
+		require.NoError(t, err)
+		if probe {
+			assert.Greater(t, c.get("admin_operation"), 0)
+		} else {
+			assert.Equal(t, 0, c.get("admin_operation"))
+		}
+	}
 }
