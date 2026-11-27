@@ -1,0 +1,9 @@
+# Go
+/mcphound
+/mcphound.exe
+*.test
+/dist/
+
+# reports
+*.sarif
+mcp-scan-report.*
