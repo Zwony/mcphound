@@ -1,6 +1,20 @@
-# mcphound
+<p align="center">
+  <img src="assets/logo-horizontal.png" alt="mcphound" width="440">
+</p>
 
-**Multi-identity authorization scanner for MCP servers.**
+<p align="center">
+  <strong>Multi-identity authorization scanner for MCP servers.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Zwony/mcphound/actions/workflows/ci.yml"><img src="https://github.com/Zwony/mcphound/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=Zwony_mcphound"><img src="https://sonarcloud.io/api/project_badges/measure?project=Zwony_mcphound&metric=alert_status" alt="Quality Gate"></a>
+  <a href="https://github.com/Zwony/mcphound/releases"><img src="https://img.shields.io/github/v/release/Zwony/mcphound?include_prereleases&sort=semver&color=2dd4bf" alt="Release"></a>
+  <a href="https://goreportcard.com/report/github.com/Zwony/mcphound"><img src="https://goreportcard.com/badge/github.com/Zwony/mcphound" alt="Go Report Card"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Zwony/mcphound?color=blue" alt="License"></a>
+</p>
+
+---
 
 `mcphound` connects to a [Model Context Protocol](https://modelcontextprotocol.io) server as several distinct identities at once and systematically checks whether one identity can reach another's data or privileged functions. It finds **broken object-level authorization (BOLA / IDOR)** and **broken function-level authorization (BFLA)** — the access-control bugs that classic prompt-injection and tool-poisoning scanners don't look for.
 
