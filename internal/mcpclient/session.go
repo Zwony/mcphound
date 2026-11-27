@@ -113,6 +113,41 @@ func (s *Session) Call(ctx context.Context, tool string, args map[string]any) (*
 	return out, nil
 }
 
+// ToolInfo is a tool advertised by the server's list_tools.
+type ToolInfo struct {
+	Name        string
+	Description string
+	InputSchema map[string]any // raw JSON-schema object
+}
+
+// ListTools returns every tool the server advertises, following pagination.
+func (s *Session) ListTools(ctx context.Context) ([]ToolInfo, error) {
+	var out []ToolInfo
+	req := mcp.ListToolsRequest{}
+	for {
+		if err := s.limiter.Wait(ctx); err != nil {
+			return nil, err
+		}
+		res, err := s.c.ListTools(ctx, req)
+		if err != nil {
+			return nil, fmt.Errorf("list tools: %w", err)
+		}
+		for _, t := range res.Tools {
+			schema := map[string]any{}
+			if len(t.RawInputSchema) > 0 {
+				_ = json.Unmarshal(t.RawInputSchema, &schema)
+			} else if b, err := json.Marshal(t.InputSchema); err == nil {
+				_ = json.Unmarshal(b, &schema)
+			}
+			out = append(out, ToolInfo{Name: t.Name, Description: t.Description, InputSchema: schema})
+		}
+		if res.NextCursor == "" {
+			return out, nil
+		}
+		req.Params.Cursor = res.NextCursor
+	}
+}
+
 // Identity returns the profile name this session acts as.
 func (s *Session) Identity() string { return s.profile.Name }
 
