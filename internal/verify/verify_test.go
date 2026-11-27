@@ -20,7 +20,7 @@ var owner = map[string]any{"id": "r1", "secret_note": "owner-private"}
 
 const key = "request:r1"
 
-func run(t *testing.T, h fakemcp.Handler, low map[string]bool, withAnon bool) verify.Result {
+func run(t *testing.T, h fakemcp.Handler, low map[string]bool, withAnon bool, od ...map[string]any) verify.Result {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -35,7 +35,7 @@ func run(t *testing.T, h fakemcp.Handler, low map[string]bool, withAnon bool) ve
 	cand := matrix.Candidate{Tool: "get_request", Args: map[string]any{"request_id": "r1"},
 		ActingProfile: "bob", OwnerProfile: "alice", ResourceType: "request", ResourceID: "r1"}
 	res, err := verify.Verify(ctx, map[string]*mcpclient.Session{"bob": s}, anon,
-		[]matrix.Candidate{cand}, map[string]map[string]any{key: owner}, low)
+		[]matrix.Candidate{cand}, map[string]map[string]any{key: ownerFor(od)}, low)
 	require.NoError(t, err)
 	require.Len(t, res, 1)
 	return res[0]
@@ -81,4 +81,18 @@ func TestDeniedRobust(t *testing.T) {
 		return fakemcp.Result{Text: "denied", IsError: true}
 	}, nil, false)
 	assert.Equal(t, "ROBUST", r.Status)
+}
+
+func ownerFor(od []map[string]any) map[string]any {
+	if len(od) > 0 {
+		return od[0]
+	}
+	return owner
+}
+
+func TestEmptyOwnerAndEmptyResultNotConfirmed(t *testing.T) {
+	r := run(t, func(context.Context, map[string]any) fakemcp.Result {
+		return fakemcp.Result{Text: "ok", Structured: map[string]any{}}
+	}, nil, false, map[string]any{})
+	assert.Equal(t, "SUSPECTED", r.Status)
 }

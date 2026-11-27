@@ -71,11 +71,12 @@ func classify(r1, r2 *mcpclient.CallResult, ownerData map[string]map[string]any,
 	if r1.IsError {
 		return StatusRobust
 	}
-	owner, ok := ownerData[key]
-	if !ok {
+	owner := ownerData[key]
+	if len(owner) == 0 {
+		// Absent or empty owner data: cannot prove a real leak.
 		return StatusSuspected
 	}
-	if reflect.DeepEqual(r1.Structured, owner) && reflect.DeepEqual(r2.Structured, owner) {
+	if len(r1.Structured) > 0 && reflect.DeepEqual(r1.Structured, owner) && reflect.DeepEqual(r2.Structured, owner) {
 		return StatusConfirmed
 	}
 	return StatusRobust
