@@ -107,16 +107,23 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 		res.CleanupDeleted, res.CleanupFailed = cleanup.Cleanup(cctx, sessions, cleanupItems)
 	}()
 	var discErrs []error
+	confident := map[string]bool{} // ownership established by creation/content-field
 	if doCreate {
 		p, ci, err := discovery.DiscoverByCreation(ctx, sessions, profiles, tools)
 		cleanupItems = append(cleanupItems, ci...) // keep even on error
 		pairs = append(pairs, p...)
+		for _, pr := range p {
+			confident[pr.ResourceType+":"+pr.ResourceID] = true
+		}
 		if err != nil {
 			discErrs = append(discErrs, err)
 		}
 	}
 	if p, err := discovery.DiscoverByContentField(ctx, sessions, identities, tools, opts.Scope.OwnerFields); err == nil {
 		pairs = append(pairs, p...)
+		for _, pr := range p {
+			confident[pr.ResourceType+":"+pr.ResourceID] = true
+		}
 	} else {
 		discErrs = append(discErrs, err)
 	}
@@ -127,6 +134,9 @@ func Run(ctx context.Context, opts Options) (res Result, runErr error) {
 		}
 	} else {
 		discErrs = append(discErrs, err)
+	}
+	for k := range confident {
+		delete(lowConfidence, k) // diff must not downgrade independently established ownership
 	}
 	if err := ctx.Err(); err != nil {
 		return res, fmt.Errorf("scan: interrupted during discovery: %w", err)

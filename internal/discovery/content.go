@@ -43,7 +43,7 @@ func DiscoverByContentField(ctx context.Context, sessions map[string]*mcpclient.
 				continue
 			}
 			walk(res.Structured, func(rec map[string]any) {
-				id, ok := recordID(rec, tl.IDParams)
+				id, ok := recordID(rec, tl.IDParams, rt)
 				if !ok {
 					return
 				}
@@ -82,8 +82,13 @@ func walk(v any, fn func(map[string]any)) {
 }
 
 // recordID returns the record own ID: the tool ID params first, else id/_id/Id.
-func recordID(rec map[string]any, idParams []string) (string, bool) {
+// Foreign keys (e.g. user_id on a request record) are deliberately not matched:
+// only IDParams, "id", "_id", "Id" and the record's own-type key "<resourceType>_id".
+func recordID(rec map[string]any, idParams []string, resType string) (string, bool) {
 	keys := append(append([]string{}, idParams...), "id", "_id", "Id")
+	if resType != "" {
+		keys = append(keys, resType+"_id")
+	}
 	for _, k := range keys {
 		if v, ok := rec[k]; ok && v != nil {
 			if s, ok := scalar(v); ok {

@@ -80,3 +80,11 @@ func TestContentOwnerNormalizedAndScalarOnly(t *testing.T) {
 	}, map[string]string{"alice": "alice"}, readTools)
 	assert.Equal(t, []discovery.OwnershipPair{{Profile: "alice", ResourceType: "request", ResourceID: "a"}}, pairs)
 }
+
+func TestContentOwnTypeKeyAdmittedForeignKeyNot(t *testing.T) {
+	pairs := contentRun(t, []any{
+		map[string]any{"request_id": "r1", "submitted_by": "alice"},
+		map[string]any{"user_id": "u1", "submitted_by": "alice"},
+	}, map[string]string{"alice": "alice"}, readTools)
+	assert.Equal(t, []discovery.OwnershipPair{{Profile: "alice", ResourceType: "request", ResourceID: "r1"}}, pairs)
+}

@@ -45,7 +45,7 @@ func DiscoverByDiff(ctx context.Context, sessions map[string]*mcpclient.Session,
 			}
 			set := map[string]bool{}
 			walk(res.Structured, func(rec map[string]any) {
-				if id, ok := recordID(rec, tl.IDParams); ok {
+				if id, ok := recordID(rec, tl.IDParams, rt); ok {
 					set[id] = true
 				}
 			})
