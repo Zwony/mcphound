@@ -41,6 +41,18 @@ func classAllowed(c toolspec.Class, allowWrite, allowDelete bool) bool {
 	return false
 }
 
+// bflaAllowed gates BFLA probes: Read and Unknown always; Write/Create need
+// allowWrite; Delete needs allowDelete.
+func bflaAllowed(c toolspec.Class, allowWrite, allowDelete bool) bool {
+	switch c {
+	case toolspec.Write, toolspec.Create:
+		return allowWrite
+	case toolspec.Delete:
+		return allowDelete
+	}
+	return true
+}
+
 // BuildMatrix returns BOLA candidates (non-privileged actor touching a peer's
 // resource) and BFLA candidates (tool succeeded for a privileged profile in the
 // baseline but not for a peer). baseline[profile][tool] means the tool
@@ -76,6 +88,9 @@ func BuildMatrix(pairs []discovery.OwnershipPair, profiles []config.Profile, too
 	}
 
 	for _, tool := range tools {
+		if !bflaAllowed(tool.Class, allowWrite, allowDelete) {
+			continue
+		}
 		for _, priv := range profiles {
 			if !priv.Privileged || !baseline[priv.Name][tool.Name] {
 				continue

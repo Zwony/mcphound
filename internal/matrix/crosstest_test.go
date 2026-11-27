@@ -56,7 +56,7 @@ func TestBOLASkipsNoIDParams(t *testing.T) {
 }
 
 func TestBFLA(t *testing.T) {
-	tl := toolspec.Tool{Name: "admin_operation", Class: toolspec.Write}
+	tl := toolspec.Tool{Name: "admin_operation", Class: toolspec.Unknown}
 	baseline := map[string]map[string]bool{"admin": {"admin_operation": true}}
 	cs := BuildMatrix(nil, profs, []toolspec.Tool{tl}, baseline, false, false)
 	c := find(cs, "BFLA", "user1")
@@ -78,4 +78,16 @@ func TestWriteDeleteGating(t *testing.T) {
 	cs = BuildMatrix(pairs, profs, tools, nil, false, true)
 	require.Len(t, cs, 1)
 	assert.Equal(t, "delete_request", cs[0].Tool)
+}
+
+func TestBFLAGating(t *testing.T) {
+	tl := toolspec.Tool{Name: "delete_account", Class: toolspec.Delete}
+	baseline := map[string]map[string]bool{"admin": {"delete_account": true}}
+	assert.Empty(t, BuildMatrix(nil, profs, []toolspec.Tool{tl}, baseline, true, false))
+	assert.NotNil(t, find(BuildMatrix(nil, profs, []toolspec.Tool{tl}, baseline, false, true), "BFLA", "user1"))
+	wt := toolspec.Tool{Name: "update_role", Class: toolspec.Write}
+	cr := toolspec.Tool{Name: "create_user", Class: toolspec.Create}
+	b2 := map[string]map[string]bool{"admin": {"update_role": true, "create_user": true}}
+	assert.Empty(t, BuildMatrix(nil, profs, []toolspec.Tool{wt, cr}, b2, false, true))
+	assert.Len(t, BuildMatrix(nil, profs, []toolspec.Tool{wt, cr}, b2, true, false), 4)
 }
