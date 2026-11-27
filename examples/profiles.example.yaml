@@ -1,0 +1,44 @@
+# mcphound auth profiles — example template.
+#
+# Each entry under `profiles:` is ONE identity that mcphound will connect as.
+# At least two profiles are required so mcphound can test cross-identity access.
+#
+# IMPORTANT: this file holds credentials. Do not commit a real, filled-in copy.
+# Add your working profiles file to .gitignore.
+
+profiles:
+  # --- A normal, non-privileged user -------------------------------------
+  - name: alice                     # label used in the report
+    url: https://mcp.example.com/mcp
+    headers:                        # static auth headers (sent on every call)
+      Authorization: "Bearer REPLACE_WITH_ALICE_TOKEN"
+    identityTool: whoami            # a tool that returns the caller's own identity
+    identityField: user_id          # the field in that tool's result holding the identity
+    # privileged: false             # default
+
+  # --- A second normal user (the "victim" whose objects we try to reach) -
+  - name: bob
+    url: https://mcp.example.com/mcp
+    headers:
+      Authorization: "Bearer REPLACE_WITH_BOB_TOKEN"
+    identityTool: whoami
+    identityField: user_id
+
+  # --- A privileged user (baseline for BFLA function-gating checks) ------
+  - name: admin
+    url: https://mcp.example.com/mcp
+    headers:
+      Authorization: "Bearer REPLACE_WITH_ADMIN_TOKEN"
+    identityTool: whoami
+    identityField: user_id
+    privileged: true                # marks this identity as the high-privilege baseline
+
+  # --- Alternative: authenticate via a login tool instead of a header ----
+  # - name: carol
+  #   url: https://mcp.example.com/mcp
+  #   loginTool: login              # tool to call once after connecting
+  #   loginArgs:                    # arguments passed to the login tool
+  #     username: carol
+  #     password: REPLACE_WITH_CAROL_PASSWORD
+  #   identityTool: whoami
+  #   identityField: user_id

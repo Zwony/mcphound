@@ -7,3 +7,10 @@
 # reports
 *.sarif
 mcp-scan-report.*
+
+# auth profiles (contain credentials) — keep only the example template
+profiles.yaml
+profiles.yml
+profiles.*.yaml
+profiles.*.yml
+!examples/profiles.example.yaml

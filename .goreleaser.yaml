@@ -1,0 +1,51 @@
+# goreleaser config — https://goreleaser.com
+# Build matrix of binaries and attach them to a GitHub Release on tag push.
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: mcphound
+    main: ./cmd/mcphound
+    binary: mcphound
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: default
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+      - examples/profiles.example.yaml
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+release:
+  # Tags like v0.1.0-beta.1 / -alpha.N are automatically marked as pre-release.
+  prerelease: auto
+  draft: false

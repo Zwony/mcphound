@@ -40,6 +40,8 @@ func NewScanCommandWithRunner(run func(context.Context, scan.Options) (scan.Resu
 		SilenceUsage:  true,
 		SilenceErrors: false,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// Banner goes to stderr so machine-readable stdout stays clean.
+			fmt.Fprintln(cmd.ErrOrStderr(), Banner)
 			switch output {
 			case "terminal", "json", "sarif", "markdown":
 			default:
