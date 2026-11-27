@@ -2,6 +2,7 @@ package discovery_test
 
 import (
 	"context"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -50,7 +51,7 @@ func TestDiscoverByCreation(t *testing.T) {
 	assert.Equal(t, "bob", pairs[1].Profile)
 	require.Len(t, cleanup, 2)
 	assert.Equal(t, "delete_item", cleanup[0].Tool)
-	assert.Equal(t, pairs[0].ResourceID, cleanup[0].Args["item_id"])
+	assert.EqualValues(t, pairs[0].ResourceID, fmt.Sprint(cleanup[0].Args["item_id"]))
 }
 
 func TestDiscoverByCreationSkipsFailure(t *testing.T) {
@@ -71,4 +72,18 @@ func TestDiscoverByCreationSkipsFailure(t *testing.T) {
 	assert.Len(t, pairs, 1)
 	require.Len(t, cleanup, 1)
 	assert.Equal(t, "", cleanup[0].Tool)
+}
+
+func TestCreationLargeIDKeepsRawArg(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	create := fakemcp.Tool{Name: "create_item", Handler: func(context.Context, map[string]any) fakemcp.Result {
+		return fakemcp.Result{Text: "ok", Structured: map[string]any{"id": 1234567}}
+	}}
+	s, p := connect(ctx, t, "alice", []fakemcp.Tool{create})
+	tools := []toolspec.Tool{{Name: "create_item", Class: toolspec.Create}}
+	pairs, cleanup, err := discovery.DiscoverByCreation(ctx, map[string]*mcpclient.Session{"alice": s}, []config.Profile{p}, tools)
+	require.NoError(t, err)
+	assert.Equal(t, "1234567", pairs[0].ResourceID)
+	assert.Equal(t, float64(1234567), cleanup[0].Args["id"])
 }

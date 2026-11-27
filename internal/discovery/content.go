@@ -2,7 +2,6 @@ package discovery
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -17,8 +16,8 @@ import (
 func DiscoverByContentField(ctx context.Context, sessions map[string]*mcpclient.Session, identities map[string]string, tools []toolspec.Tool, ownerFields []string) ([]OwnershipPair, error) {
 	byIdentity := map[string]string{}
 	for prof, ident := range identities {
-		if cur, ok := byIdentity[ident]; !ok || prof < cur {
-			byIdentity[ident] = prof
+		if cur, ok := byIdentity[normIdentity(ident)]; !ok || prof < cur {
+			byIdentity[normIdentity(ident)] = prof
 		}
 	}
 	names := make([]string, 0, len(sessions))
@@ -44,7 +43,7 @@ func DiscoverByContentField(ctx context.Context, sessions map[string]*mcpclient.
 				continue
 			}
 			walk(res.Structured, func(rec map[string]any) {
-				id, ok := recordID(rec, tl.IDParams, ownerFields)
+				id, ok := recordID(rec, tl.IDParams)
 				if !ok {
 					return
 				}
@@ -52,8 +51,8 @@ func DiscoverByContentField(ctx context.Context, sessions map[string]*mcpclient.
 				if !ok {
 					return
 				}
-				prof := owner
-				if p, ok := byIdentity[owner]; ok {
+				prof := strings.TrimSpace(owner)
+				if p, ok := byIdentity[normIdentity(owner)]; ok {
 					prof = p
 				}
 				pr := OwnershipPair{Profile: prof, ResourceType: rt, ResourceID: id}
@@ -82,31 +81,25 @@ func walk(v any, fn func(map[string]any)) {
 	}
 }
 
-func recordID(rec map[string]any, idParams, ownerFields []string) (string, bool) {
-	keys := append([]string{"id", "_id", "Id"}, idParams...)
+// recordID returns the record own ID: the tool ID params first, else id/_id/Id.
+func recordID(rec map[string]any, idParams []string) (string, bool) {
+	keys := append(append([]string{}, idParams...), "id", "_id", "Id")
 	for _, k := range keys {
 		if v, ok := rec[k]; ok && v != nil {
-			return fmt.Sprint(v), true
+			if s, ok := scalar(v); ok {
+				return s, true
+			}
 		}
 	}
-	// Fallback: any *_id / *Id key that is not itself an owner field.
-	var found []string
-	for k, v := range rec {
-		if (strings.HasSuffix(k, "_id") || strings.HasSuffix(k, "Id")) && !slices.Contains(ownerFields, k) && v != nil {
-			found = append(found, k)
-		}
-	}
-	if len(found) == 0 {
-		return "", false
-	}
-	slices.Sort(found)
-	return fmt.Sprint(rec[found[0]]), true
+	return "", false
 }
 
 func recordOwner(rec map[string]any, ownerFields []string) (string, bool) {
 	for _, f := range ownerFields {
 		if v, ok := rec[f]; ok && v != nil {
-			return fmt.Sprint(v), true
+			if s, ok := scalar(v); ok {
+				return s, true
+			}
 		}
 	}
 	return "", false

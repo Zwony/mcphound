@@ -4,7 +4,6 @@ package discovery
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/Zwony/mcphound/internal/config"
 	"github.com/Zwony/mcphound/internal/mcpclient"
@@ -24,28 +23,6 @@ type CleanupItem struct {
 	Profile string
 	Tool    string
 	Args    map[string]any
-}
-
-var verbTokens = map[string]bool{
-	"create": true, "add": true, "new": true, "submit": true,
-	"get": true, "list": true, "read": true, "search": true, "view": true,
-	"update": true, "set": true, "apply": true, "change": true,
-	"delete": true, "remove": true,
-}
-
-// resourceType derives a resource type from a tool name by stripping the
-// leading verb token and trimming a trailing plural "s".
-func resourceType(tool string) string {
-	n := strings.ToLower(strings.NewReplacer("-", "_", ".", "_", " ", "_").Replace(tool))
-	parts := strings.Split(n, "_")
-	if len(parts) > 1 && verbTokens[parts[0]] {
-		parts = parts[1:]
-	}
-	t := strings.Join(parts, "_")
-	if len(t) > 3 && strings.HasSuffix(t, "s") && !strings.HasSuffix(t, "ss") {
-		t = t[:len(t)-1]
-	}
-	return t
 }
 
 // DiscoverByCreation calls every Create tool once per profile and records the
@@ -76,10 +53,10 @@ func DiscoverByCreation(ctx context.Context, sessions map[string]*mcpclient.Sess
 				failures++
 				continue
 			}
-			id := fmt.Sprint(raw)
+			id := idString(raw)
 			pairs = append(pairs, OwnershipPair{Profile: p.Name, ResourceType: rt, ResourceID: id})
 			dtool, idParam := findDelete(tools, rt)
-			cleanup = append(cleanup, CleanupItem{Profile: p.Name, Tool: dtool, Args: map[string]any{idParam: id}})
+			cleanup = append(cleanup, CleanupItem{Profile: p.Name, Tool: dtool, Args: map[string]any{idParam: raw}})
 		}
 	}
 	if attempts > 0 && failures == attempts {
