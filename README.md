@@ -23,6 +23,21 @@
 
 ---
 
+## See it in action
+
+`mcphound` scanning the bundled vulnerable demo server — three cross-identity reads, all confirmed:
+
+<!-- demo GIF goes here once recorded: <p align="center"><img src="assets/demo.gif" alt="mcphound scanning a vulnerable MCP server" width="760"></p> -->
+
+```text
+ID           KIND  SEVERITY STATUS      TOOL              ACTING->OWNER
+4ac22dd2bb7b BOLA  high     CONFIRMED   get_role_request  user1->user2
+3fec13424486 BOLA  high     CONFIRMED   get_role_request  user1->admin
+47e85c6006eb BOLA  high     CONFIRMED   get_role_request  user2->admin
+```
+
+Reproduce it in two commands — no external target, no Docker. See [`DEMO.md`](DEMO.md).
+
 ## Why
 
 Most MCP security tooling today looks at a server *statically* — tool descriptions, prompt-injection surface, supply chain. But MCP servers increasingly expose **stateful, multi-tenant tools** (`get_order`, `read_document`, `delete_project`, …). The hard bugs there are the same ones that plague every multi-tenant API: *identity A can act on identity B's objects.*
@@ -173,6 +188,30 @@ profiles:
 ```
 
 Profiles may also authenticate via a login tool (`loginTool` + `loginArgs`) instead of static headers.
+
+## Continuous scanning (GitHub Action)
+
+Run `mcphound` in CI and send the results to GitHub code scanning:
+
+```yaml
+jobs:
+  mcp-authz:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write   # required to upload SARIF
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Zwony/mcphound@v0.1.0-beta.1
+        with:
+          auth: .mcphound/profiles.yaml
+          scope: https://mcp.example.com/mcp
+          owner-field: owner_id
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: mcphound.sarif
+```
+
+The action installs `mcphound` with `go install`, runs a scan, and writes `mcphound.sarif` by default (format and path are configurable via `output` / `output-file`). Store identity tokens as repository **secrets** and reference them from your profiles file — never commit real credentials.
 
 ---
 

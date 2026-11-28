@@ -1,0 +1,86 @@
+name: mcphound
+description: Multi-identity BOLA/BFLA authorization scanner for MCP servers.
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  auth:
+    description: Path to the auth profiles YAML.
+    required: true
+  scope:
+    description: Comma-separated allowlist of MCP URLs.
+    required: true
+  version:
+    description: mcphound version to install (a release tag such as v0.1.0-beta.1, or "latest").
+    default: latest
+  output:
+    description: "Output format: terminal | json | sarif | markdown."
+    default: sarif
+  output-file:
+    description: File to write the report to. Use "-" to write to stdout.
+    default: mcphound.sarif
+  owner-field:
+    description: Comma-separated owner field names (optional).
+    default: ""
+  rate:
+    description: Max requests per second.
+    default: "5"
+  allow-write:
+    description: Allow creating test resources for ownership discovery (implies --yes).
+    default: "false"
+  allow-delete:
+    description: Allow deleting test resources.
+    default: "false"
+  dry-run:
+    description: Plan only; perform no writes.
+    default: "false"
+  go-version:
+    description: Go version used to install mcphound.
+    default: stable
+
+outputs:
+  report:
+    description: Path to the written report file (empty when output-file is "-").
+    value: ${{ steps.scan.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version: ${{ inputs.go-version }}
+        cache: false
+
+    - name: Install mcphound
+      shell: bash
+      env:
+        MCPH_VERSION: ${{ inputs.version }}
+      run: go install "github.com/Zwony/mcphound/cmd/mcphound@${MCPH_VERSION}"
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        MCPH_AUTH: ${{ inputs.auth }}
+        MCPH_SCOPE: ${{ inputs.scope }}
+        MCPH_OUTPUT: ${{ inputs.output }}
+        MCPH_OUTFILE: ${{ inputs.output-file }}
+        MCPH_OWNER: ${{ inputs.owner-field }}
+        MCPH_RATE: ${{ inputs.rate }}
+        MCPH_WRITE: ${{ inputs.allow-write }}
+        MCPH_DELETE: ${{ inputs.allow-delete }}
+        MCPH_DRYRUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        args=(scan --auth "$MCPH_AUTH" --scope "$MCPH_SCOPE" --output "$MCPH_OUTPUT" --rate "$MCPH_RATE")
+        [ -n "$MCPH_OWNER" ] && args+=(--owner-field "$MCPH_OWNER")
+        [ "$MCPH_WRITE" = "true" ] && args+=(--allow-write --yes)
+        [ "$MCPH_DELETE" = "true" ] && args+=(--allow-delete)
+        [ "$MCPH_DRYRUN" = "true" ] && args+=(--dry-run)
+        if [ "$MCPH_OUTFILE" = "-" ]; then
+          mcphound "${args[@]}"
+        else
+          mcphound "${args[@]}" > "$MCPH_OUTFILE"
+          echo "report=$MCPH_OUTFILE" >> "$GITHUB_OUTPUT"
+        fi
