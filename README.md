@@ -27,7 +27,7 @@
 
 `mcphound` scanning the bundled vulnerable demo server — three cross-identity reads, all confirmed:
 
-<!-- demo GIF goes here once recorded: <p align="center"><img src="assets/demo.gif" alt="mcphound scanning a vulnerable MCP server" width="760"></p> -->
+<p align="center"><img src="assets/mcphound.gif" alt="mcphound scanning a vulnerable MCP server" width="760"></p>
 
 ```text
 ID           KIND  SEVERITY STATUS      TOOL              ACTING->OWNER
