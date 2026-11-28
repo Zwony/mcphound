@@ -1,0 +1,25 @@
+# Auth profiles for the bundled vulnerable demo server (examples/demo).
+# Start the server first:  go run ./examples/demo
+# Then scan it:            go run ./cmd/mcphound scan --auth examples/demo/profiles.yaml \
+#                            --scope http://127.0.0.1:7801/mcp,http://127.0.0.1:7802/mcp,http://127.0.0.1:7803/mcp \
+#                            --owner-field submitted_by
+profiles:
+  - name: user1
+    url: http://127.0.0.1:7801/mcp
+    loginTool: login
+    loginArgs: { username: user1, password: pw-user1 }
+    identityTool: get_current_user
+    identityField: user_id
+  - name: user2
+    url: http://127.0.0.1:7802/mcp
+    loginTool: login
+    loginArgs: { username: user2, password: pw-user2 }
+    identityTool: get_current_user
+    identityField: user_id
+  - name: admin
+    url: http://127.0.0.1:7803/mcp
+    loginTool: login
+    loginArgs: { username: admin, password: pw-admin }
+    identityTool: get_current_user
+    identityField: user_id
+    privileged: true

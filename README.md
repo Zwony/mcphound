@@ -104,6 +104,8 @@ Requires Go 1.26+.
 
 ## Usage
 
+> Want to see it find a real bug first? [`DEMO.md`](DEMO.md) runs `mcphound` against a bundled vulnerable MCP server (no external target, no Docker) and shows it confirming a live BOLA/IDOR leak.
+
 Minimum of **two** identity profiles is required.
 
 ```bash
@@ -176,22 +178,23 @@ Profiles may also authenticate via a login tool (`loginTool` + `loginArgs`) inst
 
 ## Comparison
 
-`mcphound` occupies a specific niche: **dynamic, multi-identity authorization testing for MCP**. Other tools overlap at the edges but solve different problems.
+`mcphound` occupies a specific niche: **dynamic, multi-identity authorization testing for MCP**. One tool overlaps closely; the rest solve adjacent problems.
 
-| | **mcphound** | [Invariant mcp-scan](https://github.com/invariantlabs-ai/mcp-scan) | [MCP Inspector](https://github.com/modelcontextprotocol/inspector) | Burp *Autorize* / *Auth Analyzer* | API BOLA scanners (Akto, etc.) |
+| | **mcphound** | [stranger-test](https://github.com/strangertest-labs/stranger-test) | [Snyk Agent Scan](https://github.com/invariantlabs-ai/mcp-scan) *(ex-mcp-scan)* | [trustmcp](https://github.com/v0idw4lker/trustmcp) | Burp *Autorize* / API BOLA scanners |
 |---|:---:|:---:|:---:|:---:|:---:|
-| **Protocol** | MCP (native) | MCP (native) | MCP (native) | HTTP/REST | HTTP/REST, GraphQL |
-| **BOLA / IDOR detection** | ✅ dynamic | ⚠️ not the focus | ❌ | ✅ (manual-assisted) | ✅ |
-| **BFLA detection** | ✅ | ❌ | ❌ | ✅ (manual-assisted) | ⚠️ partial |
-| **Multi-identity reasoning** | ✅ N identities + ownership model | ❌ | ❌ | ✅ 2 identities | ⚠️ typically 2 |
-| **Prompt-injection / tool-poisoning** | ❌ (out of scope) | ✅ (its focus) | ❌ | ❌ | ❌ |
-| **Ownership auto-discovery** | ✅ (create / owner-field / diff) | ❌ | ❌ | ❌ | ⚠️ limited |
-| **Automated confirmation** | ✅ owner-data match | — | — | ❌ (human verifies) | ⚠️ varies |
-| **Fail-safe scope + cleanup** | ✅ | ✅ (static, low risk) | — | manual | varies |
-| **Output** | terminal / JSON / SARIF / Markdown | JSON | interactive UI | Burp UI | dashboards |
-| **Automatable / CI-friendly** | ✅ CLI + SARIF | ✅ | ❌ | ⚠️ | ✅ |
+| **Protocol** | MCP (native) | MCP + LangGraph | MCP (native) | MCP (stdio/HTTP) | HTTP / REST |
+| **BOLA / IDOR detection** | ✅ dynamic | ✅ dynamic | ⚠️ not the focus | ❌ (auth-posture only) | ✅ (manual-assisted) |
+| **BFLA detection** | ✅ | ❌ | ❌ | ❌ | ✅ (manual-assisted) |
+| **Multi-identity reasoning** | ✅ N identities + ownership model | ⚠️ 2 (A / B) | ❌ | ❌ | ✅ 2 identities |
+| **Ownership auto-discovery** | ✅ (create / owner-field / diff) | ❌ (you supply tokens + markers) | ❌ | ❌ | ❌ |
+| **Automated confirmation** | ✅ owner-data match | ✅ marker-based | — | ❌ (heuristic prior) | ❌ (human verifies) |
+| **Prompt-injection / tool-poisoning** | ❌ (out of scope) | ❌ | ✅ (its focus) | ⚠️ SAST + fuzzing | ❌ |
+| **Fail-safe scope + cleanup** | ✅ | ✅ (read-only scan; `confirm` writes markers) | ✅ (static / proxy, low risk) | ⚠️ fuzzing may have side effects | manual |
+| **Output** | terminal / JSON / SARIF / Markdown | terminal / JSON / SARIF | JSON | console / JSON / SARIF | UI / dashboards |
+| **Automatable / CI-friendly** | ✅ CLI + SARIF | ✅ CLI + GH Action | ✅ | ✅ `--fail-on` + GH Action | ⚠️ |
+| **License** | Apache-2.0 | Apache-2.0 | *(see project)* | MIT | commercial / varies |
 
-**Short version:** use **mcp-scan** for prompt-injection and tool-poisoning, **MCP Inspector** for interactive debugging, and **mcphound** for the authorization (BOLA/BFLA) layer that the others don't cover. They're complementary, not competing.
+**Short version:** the closest peer is **stranger-test**, which also does dynamic cross-identity authorization testing for MCP. `mcphound` differs by reasoning across **N** identities rather than two, **auto-discovering** resource ownership (create / owner-field / content-diff), **confirming** leaks against the owner's real data, and covering **BFLA** as well as BOLA. **Snyk Agent Scan** (formerly Invariant mcp-scan) and **trustmcp** target adjacent layers — tool-poisoning / prompt-injection and auth-posture / SAST respectively — while the HTTP-API scanners (Burp Autorize, Akto) don't speak MCP at all. Use them together, not instead.
 
 > Feature claims about third-party tools reflect their documented focus at the time of writing and may change — verify against each project's current docs.
 

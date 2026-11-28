@@ -14,3 +14,7 @@ profiles.yml
 profiles.*.yaml
 profiles.*.yml
 !examples/profiles.example.yaml
+!examples/demo/profiles.yaml
+
+# local tooling
+.superpowers/
