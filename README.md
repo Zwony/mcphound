@@ -10,7 +10,6 @@
   <a href="https://github.com/Zwony/mcphound/actions/workflows/ci.yml"><img src="https://github.com/Zwony/mcphound/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://sonarcloud.io/summary/new_code?id=Zwony_mcphound"><img src="https://sonarcloud.io/api/project_badges/measure?project=Zwony_mcphound&metric=alert_status" alt="Quality Gate"></a>
   <a href="https://github.com/Zwony/mcphound/releases"><img src="https://img.shields.io/github/v/release/Zwony/mcphound?include_prereleases&sort=semver&color=2dd4bf" alt="Release"></a>
-  <a href="https://goreportcard.com/report/github.com/Zwony/mcphound"><img src="https://goreportcard.com/badge/github.com/Zwony/mcphound" alt="Go Report Card"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Zwony/mcphound?color=blue" alt="License"></a>
 </p>
 
