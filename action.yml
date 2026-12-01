@@ -36,7 +36,7 @@ inputs:
     description: Plan only; perform no writes.
     default: "false"
   go-version:
-    description: Go version used to install mcphound.
+    description: Deprecated and ignored. mcphound is now installed from a checksum-verified release binary.
     default: stable
 
 outputs:
@@ -47,16 +47,37 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-      with:
-        go-version: ${{ inputs.go-version }}
-        cache: false
-
     - name: Install mcphound
       shell: bash
       env:
         MCPH_VERSION: ${{ inputs.version }}
-      run: go install "github.com/Zwony/mcphound/cmd/mcphound@${MCPH_VERSION}"
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        repo="Zwony/mcphound"
+        tag="$MCPH_VERSION"
+        if [ "$tag" = "latest" ]; then
+          tag="$(gh release list -R "$repo" --limit 1 --json tagName -q '.[0].tagName')"
+        fi
+        case "$RUNNER_OS" in
+          Linux) os=linux; ext=tar.gz ;;
+          macOS) os=darwin; ext=tar.gz ;;
+          Windows) os=windows; ext=zip ;;
+          *) echo "unsupported runner OS: $RUNNER_OS" >&2; exit 1 ;;
+        esac
+        case "$RUNNER_ARCH" in
+          X64) arch=amd64 ;;
+          ARM64) arch=arm64 ;;
+          *) echo "unsupported runner arch: $RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        archive="mcphound_${tag#v}_${os}_${arch}.${ext}"
+        dir="$RUNNER_TEMP/mcphound-bin"
+        mkdir -p "$dir"
+        gh release download "$tag" -R "$repo" -D "$dir" -p "$archive" -p checksums.txt
+        if command -v sha256sum >/dev/null 2>&1; then sum="sha256sum -c -"; else sum="shasum -a 256 -c -"; fi
+        (cd "$dir" && grep -F " $archive" checksums.txt | $sum)
+        if [ "$ext" = "zip" ]; then unzip -q -o "$dir/$archive" -d "$dir"; else tar -xzf "$dir/$archive" -C "$dir"; fi
+        echo "$dir" >> "$GITHUB_PATH"
 
     - name: Scan
       id: scan
