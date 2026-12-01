@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Zwony/mcphound?color=blue" alt="License"></a>
 </p>
 
-[![M8ven Score](https://m8ven.ai/badge/mcp/zwony-mcphound-dtuh4z?v=db16d158acf0e9225e815360be1764eb)](https://m8ven.ai/mcp/zwony-mcphound-dtuh4z?s=readme)
+[![M8ven Puanı](https://m8ven.ai/badge/mcp/zwony-mcphound-dtuh4z)](https://m8ven.ai/mcp/zwony-mcphound-dtuh4z?s=readme)
 
 ---
 
