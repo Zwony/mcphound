@@ -14,6 +14,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Zwony/mcphound?color=blue" alt="License"></a>
 </p>
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/zwony-mcphound-dtuh4z?v=db16d158acf0e9225e815360be1764eb)](https://m8ven.ai/mcp/zwony-mcphound-dtuh4z?s=readme)
+
 ---
 
 `mcphound` connects to a [Model Context Protocol](https://modelcontextprotocol.io) server as several distinct identities at once and systematically checks whether one identity can reach another's data or privileged functions. It finds **broken object-level authorization (BOLA / IDOR)** and **broken function-level authorization (BFLA)** — the access-control bugs that classic prompt-injection and tool-poisoning scanners don't look for.
